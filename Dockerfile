@@ -1,15 +1,18 @@
-FROM linuxserver/webtop:ubuntu-i3-9cc7be19-ls305
+FROM linuxserver/webtop:ubuntu-i3-58d4dddb-ls306
 
-# Force a new apt layer for the Chromium security release. Keep the image launcher
-# when the package reinstalls its own copy. Fail if the mirror is still behind.
+# Fail the build if a security update has not reached the mirror.
+# Chromium comes from the base. The base moves the package's /usr/bin/chromium to chromium-browser
+# and puts its own launcher in its place, so an apt upgrade of Chromium here has to repeat that move
+# (and must not make it when apt had nothing to upgrade: it would overwrite the browser).
+ARG PASSWD_MIN=1:4.17.4-2ubuntu3.2
+ARG SUDO_MIN=1.9.17p2-1ubuntu3.4
 ARG CHROMIUM_MIN=156.0.8078.159-1xtradeb1.2604.1
-RUN cp /usr/bin/chromium /tmp/i3-launcher \
- && apt-get update \
- && apt-get install -y --only-upgrade chromium chromium-common chromium-l10n \
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade passwd login.defs sudo \
  && rm -rf /var/lib/apt/lists/* \
- && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' chromium)" ge "$CHROMIUM_MIN" \
- && mv /usr/bin/chromium /usr/bin/chromium-browser \
- && mv /tmp/i3-launcher /usr/bin/chromium
+ && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' passwd)" ge "$PASSWD_MIN" \
+ && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' sudo)" ge "$SUDO_MIN" \
+ && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' chromium)" ge "$CHROMIUM_MIN"
 
 # MAX_RES capped the old base's Xvfb (15360x8640 pinned ~600 MB). Selkies 2.3 starts its own
 # Xvfb and sizes the screen to the viewer's window; a 4K window peaked at 331-487 MB under a
